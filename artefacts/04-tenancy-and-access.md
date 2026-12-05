@@ -12,7 +12,7 @@ Each agent, how it signs in, and on whose behalf it acts.
 
 | Agent | Signs in as (a person's credentials · a shared service account · its own identity) | Acts on behalf of | Credential lifetime |
 |---|---|---|---|
-| | | | |
+ Segmentation agent | ai-segmentation-agent (its own identity) | Marketing Ops team | Per-query token, expires 60 min |
 
 An agent with its own identity still acts for a person. Record both. Give the agent credentials that expire in minutes and are issued for the task. A long-lived key in a file is how the nine-second incident began.
 
@@ -22,7 +22,7 @@ For each identity, what it may read and what it may change, kept as separate lis
 
 | Identity | May read | May change | Can one credential do both? |
 |---|---|---|---|
-| | | | |
+| ai-segmentation-agent | Customer schema (tenant-scoped), segment lists, templates, NLP examples | Segment lists (confidence gate), audit log | No — separate read and write tokens |
 
 Make the permission to change as narrow as the job allows: which field, on how many records at a time.
 
@@ -31,7 +31,10 @@ Make the permission to change as narrow as the job allows: which field, on how m
 The single most damaging action the agent could take with the credentials it holds today, and what stands between the agent and that action. An instruction in the prompt does not count.
 
 | The most destructive call reachable | |
-|---|---|
+| The permission does not exist | Agent cannot touch campaigns, contacts, or other tenants |
+| A person approves | Suppression list changes always require human approval |
+| A limit in code | One tenant at a time, 60-min token expiry, rate limit per query |
+| It can be undone | Segment lists versioned 90 days, backups agent cannot reach |
 | The permission does not exist (the strongest control) | |
 | A person approves (for actions that cannot be undone; keep the list short) | |
 | A limit in code (one record at a time, a cap on amounts, a rate limit, in the tool) | |
@@ -42,7 +45,9 @@ The single most damaging action the agent could take with the credentials it hol
 How data is separated between teams, customers or regions, and the exact place that separation is enforced.
 
 | What is separated | Separated by | The exact place it is enforced | Before retrieval, or after? |
-|---|---|---|---|
+| Documents and search | Tenant ID | Kafka partition (before model call) | Before retrieval |
+| Memory | Tenant ID | Token scoped at issuance | Before retrieval |
+| Records in the system of record | Tenant ID + ARR tier | Kafka partition (dedicated vs shared) | Before retrieval |
 | Documents and search | | | |
 | Memory | | | |
 | Records in the system of record | | | |
@@ -55,7 +60,7 @@ For any action, how you would show which agent took it, for whom, and what it ha
 
 | Which agent | For whom | What it had read | Where you would look |
 |---|---|---|---|
-| | | | |
+| ai-segmentation-agent | Marketing Ops (the requesting user) | Customer schema + segment templates | Audit log — query ID, timestamp, tenant, model version |
 
 ## Audit and retention (added in Compliance Hardening)
 
